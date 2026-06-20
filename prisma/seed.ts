@@ -9,7 +9,7 @@ const prisma = new PrismaClient({ adapter });
 const users = [
   {
     email: "mostafa.rashad22@gmail.com",
-    password: "Bluz2026!",
+    password: "Bluz2026-dev!",
     displayName: "Mostafa",
     bio: "Building Bluz. Mostly post-punk and old-school hip hop.",
   },
