@@ -253,7 +253,10 @@ export default function ConversationPage() {
             type="button"
             data-active={mode === "link"}
             className="pill-tab"
-            onClick={() => setMode("link")}
+            onClick={() => {
+              setMode("link");
+              setCandidates([]);
+            }}
           >
             Link
           </button>
@@ -261,7 +264,10 @@ export default function ConversationPage() {
             type="button"
             data-active={mode === "search"}
             className="pill-tab"
-            onClick={() => setMode("search")}
+            onClick={() => {
+              setMode("search");
+              setCandidates([]);
+            }}
           >
             Search
           </button>
@@ -269,7 +275,10 @@ export default function ConversationPage() {
             type="button"
             data-active={mode === "lyrics"}
             className="pill-tab"
-            onClick={() => setMode("lyrics")}
+            onClick={() => {
+              setMode("lyrics");
+              setCandidates([]);
+            }}
           >
             Lyrics
           </button>
@@ -308,7 +317,11 @@ export default function ConversationPage() {
                   : "Search for a song or artist"
               }
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => {
+                const value = e.target.value;
+                setInput(value);
+                if (!value.trim() && candidates.length > 0) setCandidates([]);
+              }}
             />
             <button disabled={busy} className="btn-primary">
               {mode === "link" ? "Send" : "Search"}
