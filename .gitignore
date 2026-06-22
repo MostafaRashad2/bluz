@@ -45,3 +45,7 @@ next-env.d.ts
 # local sqlite database (contains user data / password hashes)
 *.db
 *.db-journal
+c1.txt
+c[0-9]*.txt
+body.json
+bad.json

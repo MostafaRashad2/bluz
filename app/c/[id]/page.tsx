@@ -30,7 +30,18 @@ type Candidate = {
   artist: string;
   coverUrl: string;
   embedUrl: string;
+  durationSeconds?: number;
 };
+
+function formatDuration(seconds?: number): string | null {
+  if (!seconds || seconds <= 0) return null;
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = Math.floor(seconds % 60);
+  const mm = h > 0 ? String(m).padStart(2, "0") : String(m);
+  const ss = String(s).padStart(2, "0");
+  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
 
 export default function ConversationPage() {
   const { id } = useParams<{ id: string }>();
@@ -216,10 +227,15 @@ export default function ConversationPage() {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={c.coverUrl} alt="" className="w-10 h-10 rounded-lg object-cover" />
               )}
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium truncate">{c.title}</p>
                 <p className="text-xs text-[var(--muted)] truncate">{c.artist}</p>
               </div>
+              {formatDuration(c.durationSeconds) && (
+                <span className="text-xs text-[var(--muted)] shrink-0">
+                  {formatDuration(c.durationSeconds)}
+                </span>
+              )}
             </button>
           ))}
           <button

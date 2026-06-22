@@ -8,7 +8,7 @@ const prisma = new PrismaClient({ adapter });
 
 const users = [
   {
-    email: "mostafa.rashad22@gmail.com",
+    email: "mostafa.rashad2233@gmail.com",
     password: "Bluz2026-dev!",
     displayName: "Mostafa",
     bio: "Building Bluz. Mostly post-punk and old-school hip hop.",
@@ -50,7 +50,7 @@ async function main() {
     const passwordHash = await bcrypt.hash(u.password, 12);
     const user = await prisma.user.upsert({
       where: { email: u.email },
-      update: { displayName: u.displayName, bio: u.bio },
+      update: { displayName: u.displayName, bio: u.bio, passwordHash },
       create: {
         email: u.email,
         passwordHash,

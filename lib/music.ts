@@ -7,6 +7,7 @@ export type ResolvedTrack = {
   artist: string;
   coverUrl: string;
   embedUrl: string;
+  durationSeconds?: number;
 };
 
 export function detectSource(url: string): MusicSource | null {
@@ -107,28 +108,65 @@ function toSpotifyEmbedUrl(url: string): string {
   return url;
 }
 
+const YOUTUBE_MUSIC_CATEGORY_ID = "10";
+
+// search.list's videoCategoryId param is a known no-op (long-standing API
+// quirk) — it doesn't actually filter results. videos.list does return an
+// accurate category, so we search broadly, then re-check each candidate
+// against videos.list in a single cheap batched call (1 quota unit total,
+// vs. 100 for the search itself) and drop anything that isn't really music.
 export async function searchYouTube(query: string): Promise<ResolvedTrack[]> {
   const apiKey = process.env.YOUTUBE_API_KEY;
   if (!apiKey) throw new Error("YouTube search is not configured (missing YOUTUBE_API_KEY)");
 
-  const params = new URLSearchParams({
+  const searchParams = new URLSearchParams({
     part: "snippet",
     type: "video",
-    videoCategoryId: "10", // Music
-    maxResults: "8",
+    videoCategoryId: YOUTUBE_MUSIC_CATEGORY_ID,
+    maxResults: "12",
     q: query,
     key: apiKey,
   });
-  const res = await fetch(`https://www.googleapis.com/youtube/v3/search?${params}`);
-  if (!res.ok) throw new Error(`YouTube search failed: ${res.status}`);
-  const data = await res.json();
+  const searchRes = await fetch(`https://www.googleapis.com/youtube/v3/search?${searchParams}`);
+  if (!searchRes.ok) throw new Error(`YouTube search failed: ${searchRes.status}`);
+  const searchData = await searchRes.json();
 
-  return (data.items ?? []).map((item: any) => ({
-    source: "YOUTUBE" as const,
-    sourceUrl: `https://www.youtube.com/watch?v=${item.id.videoId}`,
-    title: item.snippet.title,
-    artist: item.snippet.channelTitle,
-    coverUrl: item.snippet.thumbnails?.high?.url ?? item.snippet.thumbnails?.default?.url ?? "",
-    embedUrl: `https://www.youtube.com/embed/${item.id.videoId}`,
-  }));
+  const videoIds: string[] = (searchData.items ?? [])
+    .map((item: any) => item.id?.videoId)
+    .filter(Boolean);
+  if (videoIds.length === 0) return [];
+
+  const detailsParams = new URLSearchParams({
+    part: "snippet,contentDetails",
+    id: videoIds.join(","),
+    key: apiKey,
+  });
+  const detailsRes = await fetch(`https://www.googleapis.com/youtube/v3/videos?${detailsParams}`);
+  if (!detailsRes.ok) throw new Error(`YouTube video lookup failed: ${detailsRes.status}`);
+  const detailsData = await detailsRes.json();
+
+  return (detailsData.items ?? [])
+    .filter(
+      (item: any) =>
+        item.snippet?.categoryId === YOUTUBE_MUSIC_CATEGORY_ID &&
+        item.snippet?.liveBroadcastContent !== "live"
+    )
+    .slice(0, 8)
+    .map((item: any) => ({
+      source: "YOUTUBE" as const,
+      sourceUrl: `https://www.youtube.com/watch?v=${item.id}`,
+      title: item.snippet.title,
+      artist: item.snippet.channelTitle,
+      coverUrl: item.snippet.thumbnails?.high?.url ?? item.snippet.thumbnails?.default?.url ?? "",
+      embedUrl: `https://www.youtube.com/embed/${item.id}`,
+      durationSeconds: parseIso8601Duration(item.contentDetails?.duration),
+    }));
+}
+
+function parseIso8601Duration(duration: string | undefined): number | undefined {
+  if (!duration) return undefined;
+  const match = duration.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
+  if (!match) return undefined;
+  const [, h, m, s] = match;
+  return (Number(h) || 0) * 3600 + (Number(m) || 0) * 60 + (Number(s) || 0);
 }
