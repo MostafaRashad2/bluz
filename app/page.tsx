@@ -4,18 +4,12 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCurrentUser } from "@/lib/useCurrentUser";
+import { sourceIcon } from "@/lib/sourceIcons";
 
 type ConversationSummary = {
   id: string;
   otherUser?: { id: string; displayName: string; avatarUrl: string };
   lastMessage: { title: string; artist: string; source: string } | null;
-};
-
-const SOURCE_EMOJI: Record<string, string> = {
-  SPOTIFY: "🟢",
-  YOUTUBE: "▶️",
-  DEEZER: "🎧",
-  LYRICS: "✒️",
 };
 
 export default function HomePage() {
@@ -114,7 +108,7 @@ export default function HomePage() {
                 <p className="font-medium">{c.otherUser?.displayName ?? "Unknown"}</p>
                 <p className="text-sm text-[var(--muted)] truncate">
                   {c.lastMessage
-                    ? `${SOURCE_EMOJI[c.lastMessage.source] ?? "🎵"} ${c.lastMessage.title}${
+                    ? `${sourceIcon(c.lastMessage.source)} ${c.lastMessage.title}${
                         c.lastMessage.artist ? ` — ${c.lastMessage.artist}` : ""
                       }`
                     : "No messages yet"}

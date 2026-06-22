@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCurrentUser } from "@/lib/useCurrentUser";
 import { ALLOWED_REACTIONS } from "@/lib/reactions";
+import { sourceIcon, isVideoEmbed } from "@/lib/sourceIcons";
 
 type Reaction = { emoji: string; userId: string; userName: string };
 
@@ -223,10 +224,15 @@ export default function ConversationPage() {
               onClick={() => sendCandidate(c)}
               className="flex items-center gap-3 w-full text-left p-2 rounded-xl hover:bg-[var(--surface-2)] transition-colors"
             >
-              {c.coverUrl && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={c.coverUrl} alt="" className="w-10 h-10 rounded-lg object-cover" />
-              )}
+              <div className="relative shrink-0">
+                {c.coverUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={c.coverUrl} alt="" className="w-10 h-10 rounded-lg object-cover" />
+                )}
+                <span className="absolute -bottom-1 -right-1 text-xs bg-[var(--surface)] rounded-full leading-none p-0.5">
+                  {sourceIcon(c.source)}
+                </span>
+              </div>
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium truncate">{c.title}</p>
                 <p className="text-xs text-[var(--muted)] truncate">{c.artist}</p>
@@ -407,7 +413,7 @@ function MessageBubble({
           {message.source === "LYRICS" ? (
             <div>
               <p className="text-xs opacity-75 mb-1 flex items-center gap-1">
-                <span>✒️</span> {message.title}
+                <span>{sourceIcon(message.source)}</span> {message.title}
               </p>
               <p className="whitespace-pre-wrap text-sm italic leading-relaxed">
                 {message.lyricsText}
@@ -416,14 +422,19 @@ function MessageBubble({
           ) : (
             <div className="space-y-2">
               <div className="flex items-center gap-2.5">
-                {message.coverUrl && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={message.coverUrl}
-                    alt=""
-                    className="w-11 h-11 rounded-xl object-cover shadow-sm"
-                  />
-                )}
+                <div className="relative shrink-0">
+                  {message.coverUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={message.coverUrl}
+                      alt=""
+                      className="w-11 h-11 rounded-xl object-cover shadow-sm"
+                    />
+                  )}
+                  <span className="absolute -bottom-1 -right-1 text-xs bg-[var(--surface)] rounded-full leading-none p-0.5">
+                    {sourceIcon(message.source)}
+                  </span>
+                </div>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold truncate">{message.title}</p>
                   {message.artist && (
@@ -437,16 +448,27 @@ function MessageBubble({
                   {showLyrics ? "Hide lyrics" : "Lyrics"}
                 </button>
               </div>
-              {message.embedUrl && (
-                <iframe
-                  src={message.embedUrl}
-                  width="100%"
-                  height={message.source === "YOUTUBE" ? 180 : 80}
-                  style={{ border: 0, borderRadius: 14 }}
-                  allow="encrypted-media; autoplay; clipboard-write; fullscreen"
-                  loading="lazy"
-                />
-              )}
+              {message.embedUrl &&
+                (isVideoEmbed(message.source) ? (
+                  <div className="relative w-full aspect-video rounded-xl overflow-hidden">
+                    <iframe
+                      src={message.embedUrl}
+                      className="absolute inset-0 w-full h-full"
+                      style={{ border: 0 }}
+                      allow="encrypted-media; autoplay; clipboard-write; fullscreen"
+                      loading="lazy"
+                    />
+                  </div>
+                ) : (
+                  <iframe
+                    src={message.embedUrl}
+                    width="100%"
+                    height={80}
+                    style={{ border: 0, borderRadius: 14 }}
+                    allow="encrypted-media; autoplay; clipboard-write; fullscreen"
+                    loading="lazy"
+                  />
+                ))}
               {showLyrics && (
                 <div className="bg-black/15 rounded-xl p-3 max-h-48 overflow-y-auto">
                   {lyricsLoading && <p className="text-xs opacity-75">Loading lyrics...</p>}
