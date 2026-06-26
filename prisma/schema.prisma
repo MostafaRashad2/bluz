@@ -13,8 +13,10 @@ model User {
   passwordHash String
   displayName  String
   bio          String   @default("")
-  avatarUrl    String   @default("")
-  createdAt    DateTime @default(now())
+  avatarUrl         String   @default("")
+  resetToken        String?
+  resetTokenExpiry  DateTime?
+  createdAt         DateTime @default(now())
 
   participants ConversationParticipant[]
   messages     Message[]

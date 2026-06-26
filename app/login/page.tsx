@@ -62,6 +62,12 @@ export default function LoginPage() {
           {loading ? "Logging in..." : "Log in"}
         </button>
 
+        <p className="text-sm text-right">
+          <Link href="/forgot-password" className="text-[var(--muted)] hover:text-[var(--foreground)] transition-colors">
+            Forgot password?
+          </Link>
+        </p>
+
         <p className="text-sm text-[var(--muted)]">
           No account yet?{" "}
           <Link href="/signup" className="text-[var(--foreground)] underline">
