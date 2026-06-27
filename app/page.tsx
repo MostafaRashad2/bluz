@@ -10,7 +10,32 @@ type ConversationSummary = {
   id: string;
   otherUser?: { id: string; displayName: string; avatarUrl: string };
   lastMessage: { title: string; artist: string; source: string } | null;
+  lastMessageAt: string;
+  unread: boolean;
 };
+
+function formatRelativeTime(iso: string): string {
+  const date = new Date(iso);
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffMin = Math.floor(diffMs / 60000);
+  if (diffMin < 1) return "now";
+  if (diffMin < 60) return `${diffMin}m`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h`;
+  const sameWeek = diffMs < 6 * 24 * 60 * 60 * 1000;
+  if (sameWeek) {
+    const yesterday = new Date();
+    yesterday.setDate(now.getDate() - 1);
+    const isYesterday =
+      date.getFullYear() === yesterday.getFullYear() &&
+      date.getMonth() === yesterday.getMonth() &&
+      date.getDate() === yesterday.getDate();
+    if (isYesterday) return "Yesterday";
+    return date.toLocaleDateString([], { weekday: "short" });
+  }
+  return date.toLocaleDateString([], { month: "short", day: "numeric" });
+}
 
 export default function HomePage() {
   const router = useRouter();
@@ -105,14 +130,32 @@ export default function HomePage() {
                 </div>
               )}
               <div className="flex-1 min-w-0">
-                <p className="font-medium">{c.otherUser?.displayName ?? "Unknown"}</p>
-                <p className="text-sm text-[var(--muted)] truncate">
-                  {c.lastMessage
-                    ? `${sourceIcon(c.lastMessage.source)} ${c.lastMessage.title}${
-                        c.lastMessage.artist ? ` — ${c.lastMessage.artist}` : ""
-                      }`
-                    : "No messages yet"}
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-medium truncate">{c.otherUser?.displayName ?? "Unknown"}</p>
+                  <span
+                    className={`text-[11.5px] shrink-0 ${
+                      c.unread ? "text-[var(--accent)] font-semibold" : "text-[var(--muted)]"
+                    }`}
+                  >
+                    {formatRelativeTime(c.lastMessageAt)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 mt-0.5">
+                  <p
+                    className={`text-sm truncate ${
+                      c.unread ? "text-[var(--foreground)]" : "text-[var(--muted)]"
+                    }`}
+                  >
+                    {c.lastMessage
+                      ? `${sourceIcon(c.lastMessage.source)} ${c.lastMessage.title}${
+                          c.lastMessage.artist ? ` — ${c.lastMessage.artist}` : ""
+                        }`
+                      : "No messages yet"}
+                  </p>
+                  {c.unread && (
+                    <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] shrink-0" />
+                  )}
+                </div>
               </div>
             </Link>
           </li>

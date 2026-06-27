@@ -102,12 +102,18 @@ export default function ProfilePage() {
           />
           <div>
             <p className="font-medium">{me.displayName}</p>
-            <p className="text-sm text-[var(--muted)]">{me.email}</p>
+            <div className="flex items-center gap-1.5">
+              <p className="text-sm text-[var(--muted)]">{me.email}</p>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="5" y="11" width="14" height="10" rx="2" />
+                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+              </svg>
+            </div>
             {uploadError && <p className="text-xs text-[var(--danger)] mt-0.5">{uploadError}</p>}
           </div>
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-1.5">
           <textarea
             className="input-field"
             placeholder="Bio — what's your taste in music?"
@@ -116,6 +122,7 @@ export default function ProfilePage() {
             rows={4}
             onChange={(e) => setBio(e.target.value)}
           />
+          <p className="text-right text-[11px] text-[var(--muted)]">{bio.length} / 280</p>
         </div>
 
         {saved && <p className="text-sm text-[var(--success)]">Saved.</p>}

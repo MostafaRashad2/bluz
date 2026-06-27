@@ -20,6 +20,10 @@ export function sourceIcon(source: string): string {
   return SOURCE_ICON[source as MessageSource] ?? "🎵";
 }
 
+export function sourceLabel(source: string): string {
+  return SOURCE_LABEL[source as MessageSource] ?? source;
+}
+
 // YouTube embeds are real video, so they need a 16:9 box that scales with
 // bubble width. Spotify/Deezer widgets are fixed-height audio players
 // regardless of width, so they keep an explicit short height.

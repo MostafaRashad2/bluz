@@ -22,11 +22,22 @@ export async function GET(
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const messages = await prisma.message.findMany({
-    where: { conversationId: id },
-    orderBy: { createdAt: "asc" },
-    include: { sender: true, reactions: { include: { user: true } } },
+  const [messages, participants] = await Promise.all([
+    prisma.message.findMany({
+      where: { conversationId: id },
+      orderBy: { createdAt: "asc" },
+      include: { sender: true, reactions: { include: { user: true } } },
+    }),
+    prisma.conversationParticipant.findMany({ where: { conversationId: id } }),
+  ]);
+
+  // Opening the thread counts as reading everything in it so far.
+  await prisma.conversationParticipant.update({
+    where: { conversationId_userId: { conversationId: id, userId } },
+    data: { lastReadAt: new Date() },
   });
+
+  const otherLastReadAt = participants.find((p) => p.userId !== userId)?.lastReadAt ?? null;
 
   return Response.json({
     messages: messages.map((m) => ({
@@ -41,6 +52,7 @@ export async function GET(
       embedUrl: m.embedUrl,
       lyricsText: m.lyricsText,
       createdAt: m.createdAt,
+      seen: !!(otherLastReadAt && otherLastReadAt >= m.createdAt),
       reactions: m.reactions.map((r) => ({
         emoji: r.emoji,
         userId: r.userId,

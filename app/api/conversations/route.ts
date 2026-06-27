@@ -13,21 +13,33 @@ export async function GET() {
       participants: { include: { user: true } },
       messages: { orderBy: { createdAt: "desc" }, take: 1 },
     },
-    orderBy: { createdAt: "desc" },
   });
 
-  return Response.json({
-    conversations: conversations.map((c) => ({
+  const withMeta = conversations.map((c) => {
+    const lastMessage = c.messages[0] ?? null;
+    const me = c.participants.find((p) => p.userId === userId);
+    const unread = !!(
+      lastMessage &&
+      lastMessage.senderId !== userId &&
+      (!me?.lastReadAt || me.lastReadAt < lastMessage.createdAt)
+    );
+    return {
       id: c.id,
       otherUser: c.participants
         .map((p) => p.user)
         .filter((u) => u.id !== userId)
         .map((u) => ({ id: u.id, displayName: u.displayName, avatarUrl: u.avatarUrl }))[0],
-      lastMessage: c.messages[0]
-        ? { title: c.messages[0].title, artist: c.messages[0].artist, source: c.messages[0].source }
+      lastMessage: lastMessage
+        ? { title: lastMessage.title, artist: lastMessage.artist, source: lastMessage.source }
         : null,
-    })),
+      lastMessageAt: (lastMessage?.createdAt ?? c.createdAt).toISOString(),
+      unread,
+    };
   });
+
+  withMeta.sort((a, b) => (a.lastMessageAt < b.lastMessageAt ? 1 : -1));
+
+  return Response.json({ conversations: withMeta });
 }
 
 const schema = z.object({ email: z.string().email() });

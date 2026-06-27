@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCurrentUser } from "@/lib/useCurrentUser";
 import { ALLOWED_REACTIONS } from "@/lib/reactions";
-import { sourceIcon, isVideoEmbed } from "@/lib/sourceIcons";
+import { sourceIcon, sourceLabel, isVideoEmbed } from "@/lib/sourceIcons";
 
 type Reaction = { emoji: string; userId: string; userName: string };
 
@@ -21,6 +21,7 @@ type Message = {
   embedUrl: string;
   lyricsText: string;
   createdAt: string;
+  seen: boolean;
   reactions: Reaction[];
 };
 
@@ -34,6 +35,8 @@ type Candidate = {
   durationSeconds?: number;
 };
 
+type OtherUser = { id: string; displayName: string; avatarUrl: string } | undefined;
+
 function formatDuration(seconds?: number): string | null {
   if (!seconds || seconds <= 0) return null;
   const h = Math.floor(seconds / 3600);
@@ -44,12 +47,29 @@ function formatDuration(seconds?: number): string | null {
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
+function formatClockTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+function dayLabel(iso: string): string {
+  const date = new Date(iso);
+  const today = new Date();
+  const yesterday = new Date();
+  yesterday.setDate(today.getDate() - 1);
+  const sameDay = (a: Date, b: Date) =>
+    a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  if (sameDay(date, today)) return "Today";
+  if (sameDay(date, yesterday)) return "Yesterday";
+  return date.toLocaleDateString([], { weekday: "long" });
+}
+
 export default function ConversationPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const me = useCurrentUser();
 
   const [messages, setMessages] = useState<Message[]>([]);
+  const [otherUser, setOtherUser] = useState<OtherUser>(undefined);
   const [mode, setMode] = useState<"link" | "search" | "lyrics">("link");
   const [input, setInput] = useState("");
   const [lyricsTitle, setLyricsTitle] = useState("");
@@ -68,6 +88,12 @@ export default function ConversationPage() {
     fetch(`/api/conversations/${id}/messages`)
       .then((res) => res.json())
       .then((data) => setMessages(data.messages ?? []));
+    fetch("/api/conversations")
+      .then((res) => res.json())
+      .then((data) => {
+        const conv = (data.conversations ?? []).find((c: { id: string }) => c.id === id);
+        setOtherUser(conv?.otherUser);
+      });
   }, [id, me]);
 
   useEffect(() => {
@@ -97,6 +123,7 @@ export default function ConversationPage() {
         ...c,
         lyricsText: "",
         createdAt: new Date().toISOString(),
+        seen: false,
         reactions: [],
       },
     ]);
@@ -159,6 +186,7 @@ export default function ConversationPage() {
         embedUrl: "",
         lyricsText: input.trim(),
         createdAt: new Date().toISOString(),
+        seen: false,
         reactions: [],
       },
     ]);
@@ -182,32 +210,50 @@ export default function ConversationPage() {
 
   if (!me) return null;
 
+  const lastMineId = [...messages].reverse().find((m) => m.senderId === me.id)?.id;
+
   return (
     <main className="flex-1 flex flex-col max-w-lg w-full mx-auto">
       <header className="glass sticky top-0 z-10 flex items-center gap-3 p-4 border-b border-[var(--border)]">
-        <Link href="/" className="text-sm text-[var(--muted)] hover:text-[var(--foreground)]">
-          ← Back
+        <Link href="/" className="text-lg text-[var(--muted)] hover:text-[var(--foreground)] -mr-1">
+          ‹
         </Link>
+        {otherUser?.avatarUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={otherUser.avatarUrl} alt="" className="w-10 h-10 rounded-full object-cover" />
+        ) : (
+          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] flex items-center justify-center text-base font-semibold text-white">
+            {otherUser?.displayName?.[0]?.toUpperCase() ?? "?"}
+          </div>
+        )}
+        <p className="text-sm font-semibold">{otherUser?.displayName ?? "..."}</p>
       </header>
 
       <div className="flex-1 overflow-y-auto p-4">
         {messages.map((m, i) => {
-          const prev = messages[i - 1];
-          const next = messages[i + 1];
-          const groupedWithPrev = !!prev && prev.senderId === m.senderId;
-          const groupedWithNext = !!next && next.senderId === m.senderId;
+          const prevMsg = messages[i - 1];
+          const groupedWithPrev = !!prevMsg && prevMsg.senderId === m.senderId;
+          const newDay = !prevMsg || dayLabel(prevMsg.createdAt) !== dayLabel(m.createdAt);
           return (
-            <div key={m.id} className={groupedWithPrev ? "mt-1" : "mt-4"}>
-              <MessageBubble
-                message={m}
-                isMine={m.senderId === me.id}
-                myUserId={me.id}
-                showLabel={!groupedWithPrev}
-                showTail={!groupedWithNext}
-                pickerOpen={pickerFor === m.id}
-                onTogglePicker={() => setPickerFor(pickerFor === m.id ? null : m.id)}
-                onReact={(emoji) => toggleReaction(m.id, emoji)}
-              />
+            <div key={m.id}>
+              {newDay && (
+                <div className="flex justify-center my-4">
+                  <span className="text-xs text-[var(--muted)] bg-[var(--surface)] border border-[var(--border)] px-3 py-1 rounded-full">
+                    {dayLabel(m.createdAt)}
+                  </span>
+                </div>
+              )}
+              <div className={groupedWithPrev && !newDay ? "mt-1.5" : "mt-4"}>
+                <MessageBubble
+                  message={m}
+                  isMine={m.senderId === me.id}
+                  myUserId={me.id}
+                  showSeenCaption={m.id === lastMineId}
+                  pickerOpen={pickerFor === m.id}
+                  onTogglePicker={() => setPickerFor(pickerFor === m.id ? null : m.id)}
+                  onReact={(emoji) => toggleReaction(m.id, emoji)}
+                />
+              </div>
             </div>
           );
         })}
@@ -215,45 +261,51 @@ export default function ConversationPage() {
       </div>
 
       {candidates.length > 0 && (
-        <div className="card mx-4 mb-2 p-3 space-y-1 max-h-64 overflow-y-auto">
-          <p className="text-xs text-[var(--muted)] px-1">Pick one to send</p>
-          {candidates.map((c, i) => (
-            <button
-              key={i}
-              disabled={busy}
-              onClick={() => sendCandidate(c)}
-              className="flex items-center gap-3 w-full text-left p-2 rounded-xl hover:bg-[var(--surface-2)] transition-colors"
-            >
-              <div className="relative shrink-0">
-                {c.coverUrl && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={c.coverUrl} alt="" className="w-10 h-10 rounded-lg object-cover" />
+        <div className="glass mx-3.5 mb-2 rounded-[18px] overflow-hidden">
+          <p className="text-[11px] uppercase tracking-wide font-semibold text-[var(--muted)] px-3.5 pt-3 pb-1">
+            Pick one to send
+          </p>
+          <div className="max-h-64 overflow-y-auto pb-2">
+            {candidates.map((c, i) => (
+              <button
+                key={i}
+                disabled={busy}
+                onClick={() => sendCandidate(c)}
+                className="flex items-center gap-3 w-full text-left px-3.5 py-2 hover:bg-[var(--surface-2)] transition-colors"
+              >
+                <div className="relative shrink-0">
+                  {c.coverUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={c.coverUrl} alt="" className="w-10 h-10 rounded-lg object-cover" />
+                  ) : (
+                    <div className="w-10 h-10 rounded-lg song-card-art-fallback" />
+                  )}
+                  <span className="absolute -bottom-1.5 -right-1.5 w-4 h-4 rounded-full bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center text-[9px]">
+                    {sourceIcon(c.source)}
+                  </span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium truncate">{c.title}</p>
+                  <p className="text-xs text-[var(--muted)] truncate">{c.artist}</p>
+                </div>
+                {formatDuration(c.durationSeconds) && (
+                  <span className="text-xs text-[var(--muted)] shrink-0">
+                    {formatDuration(c.durationSeconds)}
+                  </span>
                 )}
-                <span className="absolute -bottom-1 -right-1 text-xs bg-[var(--surface)] rounded-full leading-none p-0.5">
-                  {sourceIcon(c.source)}
-                </span>
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium truncate">{c.title}</p>
-                <p className="text-xs text-[var(--muted)] truncate">{c.artist}</p>
-              </div>
-              {formatDuration(c.durationSeconds) && (
-                <span className="text-xs text-[var(--muted)] shrink-0">
-                  {formatDuration(c.durationSeconds)}
-                </span>
-              )}
-            </button>
-          ))}
+              </button>
+            ))}
+          </div>
           <button
             onClick={() => setCandidates([])}
-            className="text-xs text-[var(--muted)] underline px-1"
+            className="text-xs text-[var(--muted)] underline px-3.5 pb-3"
           >
             Cancel
           </button>
         </div>
       )}
 
-      <div className="glass border-t border-[var(--border)] p-3 space-y-3">
+      <div className="glass border-t border-[var(--border)] p-3 space-y-2.5">
         <div className="flex gap-1.5">
           <button
             type="button"
@@ -300,37 +352,49 @@ export default function ConversationPage() {
               value={lyricsTitle}
               onChange={(e) => setLyricsTitle(e.target.value)}
             />
-            <div className="flex gap-2">
+            <div className="flex items-end gap-2.5">
               <textarea
-                className="input-field flex-1 resize-none"
+                className="input-field flex-1 resize-none rounded-[999px/14px]"
                 placeholder="Paste a lyric..."
-                rows={2}
+                rows={1}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
               />
-              <button disabled={busy} className="btn-primary self-end">
-                Send
+              <button
+                disabled={busy}
+                className="w-11 h-11 shrink-0 rounded-full bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] flex items-center justify-center shadow-[0_8px_20px_-8px_rgba(236,72,153,0.7)] disabled:opacity-50"
+                aria-label="Send"
+              >
+                <ArrowIcon />
               </button>
             </div>
           </form>
         ) : (
-          <form onSubmit={handleResolve} className="flex gap-2">
-            <input
-              className="input-field flex-1"
-              placeholder={
-                mode === "link"
-                  ? "Paste a Spotify, YouTube, or Deezer link"
-                  : "Search for a song or artist"
-              }
-              value={input}
-              onChange={(e) => {
-                const value = e.target.value;
-                setInput(value);
-                if (!value.trim() && candidates.length > 0) setCandidates([]);
-              }}
-            />
-            <button disabled={busy} className="btn-primary">
-              {mode === "link" ? "Send" : "Search"}
+          <form onSubmit={handleResolve} className="flex items-center gap-2.5">
+            <div className="flex-1 flex items-center gap-2.5 bg-[var(--surface-2)] border border-[var(--border)] rounded-full px-3.5 py-2.5 focus-within:border-[var(--accent)] transition-colors">
+              <SearchIcon />
+              <input
+                className="flex-1 bg-transparent outline-none text-[13.5px] placeholder:text-[var(--muted)]"
+                placeholder={
+                  mode === "link"
+                    ? "Paste a Spotify, YouTube, or Deezer link"
+                    : "Search for a song or artist"
+                }
+                value={input}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setInput(value);
+                  if (!value.trim() && candidates.length > 0) setCandidates([]);
+                }}
+              />
+              {mode === "link" && !input && <ClipboardIcon />}
+            </div>
+            <button
+              disabled={busy}
+              className="w-11 h-11 shrink-0 rounded-full bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] flex items-center justify-center shadow-[0_8px_20px_-8px_rgba(236,72,153,0.7)] disabled:opacity-50"
+              aria-label={mode === "link" ? "Send" : "Search"}
+            >
+              {mode === "link" ? <ArrowIcon /> : <SearchIcon stroke="#fff" />}
             </button>
           </form>
         )}
@@ -339,11 +403,47 @@ export default function ConversationPage() {
   );
 }
 
+function SearchIcon({ stroke = "var(--muted)" }: { stroke?: string }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round">
+      <circle cx="11" cy="11" r="7" />
+      <line x1="21" y1="21" x2="16.5" y2="16.5" />
+    </svg>
+  );
+}
+
+function ClipboardIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="var(--muted)"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <rect x="6" y="4" width="12" height="16" rx="2.2" />
+      <rect x="9" y="2" width="6" height="4" rx="1.2" />
+    </svg>
+  );
+}
+
+function ArrowIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 12h13" />
+      <path d="M12.5 6l6 6-6 6" />
+    </svg>
+  );
+}
+
 function MessageBubble({
   message,
   isMine,
   myUserId,
-  showTail,
+  showSeenCaption,
   pickerOpen,
   onTogglePicker,
   onReact,
@@ -351,13 +451,13 @@ function MessageBubble({
   message: Message;
   isMine: boolean;
   myUserId: string;
-  showTail: boolean;
-  showLabel: boolean;
+  showSeenCaption: boolean;
   pickerOpen: boolean;
   onTogglePicker: () => void;
   onReact: (emoji: string) => void;
 }) {
   const grouped = groupReactions(message.reactions);
+  const [playing, setPlaying] = useState(false);
   const [showLyrics, setShowLyrics] = useState(false);
   const [lyrics, setLyrics] = useState<string | null>(null);
   const [lyricsLoading, setLyricsLoading] = useState(false);
@@ -383,148 +483,125 @@ function MessageBubble({
     setLyrics(data.lyrics);
   }
 
-  const tailClass = isMine
-    ? showTail
-      ? "rounded-br-3xl"
-      : "rounded-br-md"
-    : showTail
-      ? "rounded-bl-3xl"
-      : "rounded-bl-md";
-
-  return (
-    <div className={`flex flex-col ${isMine ? "items-end" : "items-start"} group`}>
-      <div className="flex items-end gap-1.5">
-        {!isMine && (
-          <button
-            onClick={onTogglePicker}
-            className="opacity-0 group-hover:opacity-100 transition-opacity text-sm px-1.5 py-1 rounded-full hover:bg-[var(--surface-2)]"
-            aria-label="React"
-          >
-            🙂
-          </button>
-        )}
+  if (message.source === "LYRICS") {
+    return (
+      <div className={`flex flex-col ${isMine ? "items-end" : "items-start"} group`}>
         <div
-          className={`max-w-[78%] rounded-3xl ${tailClass} p-3.5 ${
+          className={`max-w-[78%] rounded-2xl p-3.5 ${
             isMine
               ? "bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] text-white"
               : "card"
           }`}
         >
-          {message.source === "LYRICS" ? (
-            <div>
-              <p className="text-xs opacity-75 mb-1 flex items-center gap-1">
-                <span>{sourceIcon(message.source)}</span> {message.title}
-              </p>
-              <p className="whitespace-pre-wrap text-sm italic leading-relaxed">
-                {message.lyricsText}
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <div className="flex items-center gap-2.5">
-                <div className="relative shrink-0">
-                  {message.coverUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={message.coverUrl}
-                      alt=""
-                      className="w-11 h-11 rounded-xl object-cover shadow-sm"
-                    />
-                  )}
-                  <span className="absolute -bottom-1 -right-1 text-xs bg-[var(--surface)] rounded-full leading-none p-0.5">
-                    {sourceIcon(message.source)}
-                  </span>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold truncate">{message.title}</p>
-                  {message.artist && (
-                    <p className="text-xs opacity-75 truncate">{message.artist}</p>
-                  )}
-                </div>
-                <button
-                  onClick={toggleLyrics}
-                  className="text-xs shrink-0 px-2 py-1 rounded-full bg-black/15 hover:bg-black/25 transition-colors"
-                >
-                  {showLyrics ? "Hide lyrics" : "Lyrics"}
-                </button>
+          <p className="text-xs opacity-75 mb-1 flex items-center gap-1">
+            <span>{sourceIcon(message.source)}</span> {message.title}
+          </p>
+          <p className="whitespace-pre-wrap text-sm italic leading-relaxed">{message.lyricsText}</p>
+        </div>
+        <ReactionRow
+          grouped={grouped}
+          isMine={isMine}
+          pickerOpen={pickerOpen}
+          onTogglePicker={onTogglePicker}
+          onReact={onReact}
+        />
+        {isMine && showSeenCaption && (
+          <span className="text-[11px] text-[var(--muted)] mt-1.5 pr-0.5">
+            {message.seen ? "Seen" : "Sent"} · {formatClockTime(message.createdAt)}
+          </span>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className={`flex flex-col ${isMine ? "items-end" : "items-start"} group`}>
+      <div className="song-card" data-outgoing={isMine}>
+        <div
+          className={`song-card-art ${!message.coverUrl ? "song-card-art-fallback" : ""}`}
+          style={message.coverUrl ? { backgroundImage: `url(${message.coverUrl})` } : undefined}
+        >
+          {playing && message.embedUrl ? (
+            isVideoEmbed(message.source) ? (
+              <div className="absolute inset-0">
+                <iframe
+                  src={message.embedUrl}
+                  className="absolute inset-0 w-full h-full"
+                  style={{ border: 0 }}
+                  allow="encrypted-media; autoplay; clipboard-write; fullscreen"
+                  loading="lazy"
+                />
               </div>
-              {message.embedUrl &&
-                (isVideoEmbed(message.source) ? (
-                  <div className="relative w-full aspect-video rounded-xl overflow-hidden">
-                    <iframe
-                      src={message.embedUrl}
-                      className="absolute inset-0 w-full h-full"
-                      style={{ border: 0 }}
-                      allow="encrypted-media; autoplay; clipboard-write; fullscreen"
-                      loading="lazy"
-                    />
-                  </div>
-                ) : (
-                  <iframe
-                    src={message.embedUrl}
-                    width="100%"
-                    height={80}
-                    style={{ border: 0, borderRadius: 14 }}
-                    allow="encrypted-media; autoplay; clipboard-write; fullscreen"
-                    loading="lazy"
-                  />
-                ))}
-              {showLyrics && (
-                <div className="bg-black/15 rounded-xl p-3 max-h-48 overflow-y-auto">
-                  {lyricsLoading && <p className="text-xs opacity-75">Loading lyrics...</p>}
-                  {lyricsError && <p className="text-xs opacity-75">{lyricsError}</p>}
-                  {lyrics && (
-                    <p className="whitespace-pre-wrap text-xs leading-relaxed opacity-90">
-                      {lyrics}
-                    </p>
-                  )}
-                </div>
-              )}
+            ) : (
+              <div className="absolute inset-0 flex items-center bg-[var(--surface-2)]">
+                <iframe
+                  src={message.embedUrl}
+                  width="100%"
+                  height={80}
+                  style={{ border: 0 }}
+                  allow="encrypted-media; autoplay; clipboard-write; fullscreen"
+                  loading="lazy"
+                />
+              </div>
+            )
+          ) : (
+            <button
+              className="song-card-play"
+              onClick={() => setPlaying(true)}
+              aria-label="Play"
+              disabled={!message.embedUrl}
+            >
+              <span className="song-card-play-circle">
+                <span className="song-card-play-triangle" />
+              </span>
+            </button>
+          )}
+          {!playing && (
+            <div className="song-card-overlay">
+              <span className="song-card-badge">
+                {sourceIcon(message.source)} {sourceLabel(message.source)}
+              </span>
+              <div className="flex flex-col gap-0.5">
+                <div className="text-[16px] font-bold text-white leading-tight">{message.title}</div>
+                {message.artist && (
+                  <div className="text-[12.5px] text-white/60">{message.artist}</div>
+                )}
+              </div>
             </div>
           )}
         </div>
-        {isMine && (
-          <button
-            onClick={onTogglePicker}
-            className="opacity-0 group-hover:opacity-100 transition-opacity text-sm px-1.5 py-1 rounded-full hover:bg-[var(--surface-2)]"
-            aria-label="React"
-          >
-            🙂
-          </button>
-        )}
       </div>
 
-      {pickerOpen && (
-        <div className="card mt-1.5 px-2 py-1.5 flex gap-1">
-          {ALLOWED_REACTIONS.map((emoji) => (
-            <button
-              key={emoji}
-              onClick={() => onReact(emoji)}
-              className="text-base p-1 rounded-lg hover:bg-[var(--surface-2)] hover:scale-110 transition-transform"
-            >
-              {emoji}
-            </button>
-          ))}
+      <div className="flex items-center gap-2 mt-2">
+        <ReactionRow
+          grouped={grouped}
+          isMine={isMine}
+          pickerOpen={pickerOpen}
+          onTogglePicker={onTogglePicker}
+          onReact={onReact}
+        />
+        <button
+          onClick={toggleLyrics}
+          className="text-[11px] text-[var(--muted)] hover:text-[var(--foreground)] underline"
+        >
+          {showLyrics ? "Hide lyrics" : "Lyrics"}
+        </button>
+      </div>
+
+      {showLyrics && (
+        <div className="song-card mt-2 p-3 max-h-48 overflow-y-auto" style={{ width: 208 }}>
+          {lyricsLoading && <p className="text-xs text-[var(--muted)]">Loading lyrics...</p>}
+          {lyricsError && <p className="text-xs text-[var(--muted)]">{lyricsError}</p>}
+          {lyrics && (
+            <p className="whitespace-pre-wrap text-xs leading-relaxed text-[var(--foreground)]">{lyrics}</p>
+          )}
         </div>
       )}
 
-      {grouped.length > 0 && (
-        <div className="flex gap-1 mt-1.5 flex-wrap">
-          {grouped.map(({ emoji, count, mine }) => (
-            <button
-              key={emoji}
-              onClick={() => onReact(emoji)}
-              className="text-xs px-2 py-0.5 rounded-full border flex items-center gap-1 transition-colors"
-              style={{
-                borderColor: mine ? "var(--accent)" : "var(--border)",
-                background: mine ? "var(--accent-soft)" : "var(--surface-2)",
-              }}
-            >
-              <span>{emoji}</span>
-              <span className="text-[var(--muted)]">{count}</span>
-            </button>
-          ))}
-        </div>
+      {isMine && showSeenCaption && (
+        <span className="text-[11px] text-[var(--muted)] mt-1.5 pr-0.5">
+          {message.seen ? "Seen" : "Sent"} · {formatClockTime(message.createdAt)}
+        </span>
       )}
     </div>
   );
@@ -539,4 +616,49 @@ function MessageBubble({
     }
     return Array.from(map.entries()).map(([emoji, v]) => ({ emoji, ...v }));
   }
+}
+
+function ReactionRow({
+  grouped,
+  isMine,
+  pickerOpen,
+  onTogglePicker,
+  onReact,
+}: {
+  grouped: { emoji: string; count: number; mine: boolean }[];
+  isMine: boolean;
+  pickerOpen: boolean;
+  onTogglePicker: () => void;
+  onReact: (emoji: string) => void;
+}) {
+  return (
+    <div className="relative">
+      <div className="reaction-shelf">
+        {grouped.map(({ emoji, count, mine }) => (
+          <button key={emoji} onClick={() => onReact(emoji)} className="reaction-pill" data-mine={mine}>
+            <span>{emoji}</span>
+            <span className="text-[var(--muted)] text-[11px] font-semibold">{count}</span>
+          </button>
+        ))}
+        <button onClick={onTogglePicker} className="reaction-add" aria-label="Add reaction">
+          +
+        </button>
+      </div>
+      {pickerOpen && (
+        <div
+          className={`card absolute z-10 bottom-full mb-1.5 ${isMine ? "right-0" : "left-0"} px-2 py-1.5 flex gap-1`}
+        >
+          {ALLOWED_REACTIONS.map((emoji) => (
+            <button
+              key={emoji}
+              onClick={() => onReact(emoji)}
+              className="text-base p-1 rounded-lg hover:bg-[var(--surface-2)] hover:scale-110 transition-transform"
+            >
+              {emoji}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }

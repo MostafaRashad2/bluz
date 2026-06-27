@@ -21,22 +21,30 @@
   --font-mono: var(--font-geist-mono);
 }
 
-* {
-  border-color: var(--border);
-}
+/* Tailwind's @import above already establishes base < components < utilities
+   layer priority. Anything declared unlayered (like a bare `* { ... }`) would
+   outrank @layer components regardless of selector specificity — so the
+   global border reset has to live in @layer base, not floating unlayered,
+   or it silently wins over component styles that set their own border color
+   (e.g. a CSS-triangle icon using border-left/top/bottom as its shape). */
+@layer base {
+  * {
+    border-color: var(--border);
+  }
 
-html,
-body {
-  background: var(--background);
-  color: var(--foreground);
-}
+  html,
+  body {
+    background: var(--background);
+    color: var(--foreground);
+  }
 
-body {
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
-  background-image:
-    radial-gradient(60rem 30rem at 10% -10%, color-mix(in srgb, var(--accent) 18%, transparent), transparent),
-    radial-gradient(50rem 30rem at 110% 10%, color-mix(in srgb, var(--accent-2) 14%, transparent), transparent);
-  background-attachment: fixed;
+  body {
+    font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+    background-image:
+      radial-gradient(60rem 30rem at 10% -10%, color-mix(in srgb, var(--accent) 18%, transparent), transparent),
+      radial-gradient(50rem 30rem at 110% 10%, color-mix(in srgb, var(--accent-2) 14%, transparent), transparent);
+    background-attachment: fixed;
+  }
 }
 
 ::-webkit-scrollbar {
@@ -134,5 +142,132 @@ body {
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
     color: white;
     border-color: transparent;
+  }
+
+  /* Song message card — the immersive album-art bubble */
+  .song-card {
+    width: 208px;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .song-card[data-outgoing="true"] {
+    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+    box-shadow:
+      0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent),
+      0 12px 30px -16px color-mix(in srgb, var(--accent) 65%, transparent);
+  }
+
+  .song-card-art {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    background-size: cover;
+    background-position: center;
+    background-color: var(--surface-2);
+  }
+  .song-card-art-fallback {
+    background-image:
+      radial-gradient(120% 120% at 22% 8%, color-mix(in srgb, var(--accent-2) 55%, transparent), transparent 52%),
+      radial-gradient(120% 120% at 92% 84%, color-mix(in srgb, var(--accent) 55%, transparent), transparent 55%),
+      linear-gradient(135deg, #5b21b6, #9d174d);
+  }
+
+  .song-card-play {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .song-card-play-circle {
+    width: 54px;
+    height: 54px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.16);
+    backdrop-filter: blur(6px);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.15s ease;
+  }
+  .song-card-play:hover .song-card-play-circle {
+    transform: scale(1.05);
+  }
+  .song-card-play-triangle {
+    display: block;
+    width: 0;
+    height: 0;
+    border-left: 15px solid #fff;
+    border-top: 9px solid transparent;
+    border-bottom: 9px solid transparent;
+    margin-left: 4px;
+  }
+
+  .song-card-overlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 12px 13px 13px;
+    background: linear-gradient(transparent, rgba(8, 8, 12, 0.55) 32%, rgba(8, 8, 12, 0.95));
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .song-card-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    align-self: flex-start;
+    background: rgba(8, 8, 12, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 9999px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #fff;
+  }
+
+  .reaction-shelf {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .reaction-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 9px;
+    border-radius: 9999px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .reaction-pill[data-mine="true"] {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .reaction-add {
+    width: 26px;
+    height: 26px;
+    border-radius: 9999px;
+    background: var(--surface-2);
+    border: 1px dashed var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    color: var(--muted);
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+  .reaction-add:hover {
+    border-color: var(--accent);
+    color: var(--accent);
   }
 }
