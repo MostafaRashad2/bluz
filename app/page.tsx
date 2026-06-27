@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCurrentUser } from "@/lib/useCurrentUser";
 import { sourceIcon } from "@/lib/sourceIcons";
+import Avatar from "@/app/components/Avatar";
 
 type ConversationSummary = {
   id: string;
@@ -76,19 +77,12 @@ export default function HomePage() {
   return (
     <main className="flex-1 max-w-lg w-full mx-auto p-6 space-y-6">
       <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold brand-text">Bluz</h1>
+        <Link href="/" className="inline-block text-2xl font-bold brand-text">Bluz</Link>
         <Link
           href="/profile"
           className="flex items-center gap-2 text-sm text-[var(--muted)] hover:text-[var(--foreground)] transition-colors"
         >
-          {me.avatarUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={me.avatarUrl} alt="" className="w-7 h-7 rounded-full object-cover" />
-          ) : (
-            <span className="w-7 h-7 rounded-full bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] flex items-center justify-center text-xs font-bold text-white">
-              {me.displayName[0]?.toUpperCase()}
-            </span>
-          )}
+          <Avatar src={me.avatarUrl} name={me.displayName} size={28} />
           {me.displayName}
         </Link>
       </header>
@@ -117,18 +111,7 @@ export default function HomePage() {
               href={`/c/${c.id}`}
               className="flex items-center gap-3 p-4 hover:bg-[var(--surface-2)] transition-colors"
             >
-              {c.otherUser?.avatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={c.otherUser.avatarUrl}
-                  alt=""
-                  className="w-11 h-11 rounded-full object-cover shrink-0"
-                />
-              ) : (
-                <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] flex items-center justify-center text-sm font-bold text-white shrink-0">
-                  {c.otherUser?.displayName?.[0]?.toUpperCase() ?? "?"}
-                </div>
-              )}
+              <Avatar src={c.otherUser?.avatarUrl} name={c.otherUser?.displayName ?? "?"} size={44} />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-medium truncate">{c.otherUser?.displayName ?? "Unknown"}</p>

@@ -215,6 +215,11 @@
     background: linear-gradient(transparent, rgba(8, 8, 12, 0.55) 32%, rgba(8, 8, 12, 0.95));
     display: flex;
     flex-direction: column;
+    /* Purely decorative label — for longer titles its box can grow tall
+       enough to geometrically overlap the centered play button, and being
+       later in DOM it would otherwise win the hit-test and silently eat
+       the click. Never let it intercept pointer events. */
+    pointer-events: none;
     gap: 8px;
   }
 

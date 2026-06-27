@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useCurrentUser } from "@/lib/useCurrentUser";
 import { ALLOWED_REACTIONS } from "@/lib/reactions";
 import { sourceIcon, sourceLabel, isVideoEmbed } from "@/lib/sourceIcons";
+import Avatar from "@/app/components/Avatar";
 
 type Reaction = { emoji: string; userId: string; userName: string };
 
@@ -215,17 +216,14 @@ export default function ConversationPage() {
   return (
     <main className="flex-1 flex flex-col max-w-lg w-full mx-auto">
       <header className="glass sticky top-0 z-10 flex items-center gap-3 p-4 border-b border-[var(--border)]">
-        <Link href="/" className="text-lg text-[var(--muted)] hover:text-[var(--foreground)] -mr-1">
+        <Link
+          href="/"
+          aria-label="Back to chats"
+          className="flex items-center justify-center w-10 h-10 -ml-1.5 -my-1.5 rounded-full text-xl text-[var(--muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-2)] transition-colors"
+        >
           ‹
         </Link>
-        {otherUser?.avatarUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={otherUser.avatarUrl} alt="" className="w-10 h-10 rounded-full object-cover" />
-        ) : (
-          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] flex items-center justify-center text-base font-semibold text-white">
-            {otherUser?.displayName?.[0]?.toUpperCase() ?? "?"}
-          </div>
-        )}
+        <Avatar src={otherUser?.avatarUrl} name={otherUser?.displayName ?? "?"} size={40} />
         <p className="text-sm font-semibold">{otherUser?.displayName ?? "..."}</p>
       </header>
 
@@ -517,34 +515,37 @@ function MessageBubble({
   return (
     <div className={`flex flex-col ${isMine ? "items-end" : "items-start"} group`}>
       <div className="song-card" data-outgoing={isMine}>
-        <div
-          className={`song-card-art ${!message.coverUrl ? "song-card-art-fallback" : ""}`}
-          style={message.coverUrl ? { backgroundImage: `url(${message.coverUrl})` } : undefined}
-        >
-          {playing && message.embedUrl ? (
-            isVideoEmbed(message.source) ? (
-              <div className="absolute inset-0">
-                <iframe
-                  src={message.embedUrl}
-                  className="absolute inset-0 w-full h-full"
-                  style={{ border: 0 }}
-                  allow="encrypted-media; autoplay; clipboard-write; fullscreen"
-                  loading="lazy"
-                />
-              </div>
-            ) : (
-              <div className="absolute inset-0 flex items-center bg-[var(--surface-2)]">
-                <iframe
-                  src={message.embedUrl}
-                  width="100%"
-                  height={80}
-                  style={{ border: 0 }}
-                  allow="encrypted-media; autoplay; clipboard-write; fullscreen"
-                  loading="lazy"
-                />
-              </div>
-            )
+        {playing && message.embedUrl ? (
+          isVideoEmbed(message.source) ? (
+            // Real video needs its native 16:9 box — forcing it into the
+            // square art frame clips YouTube's own controls (incl. the
+            // fullscreen button) against our overflow:hidden card edge.
+            <div className="relative w-full aspect-video">
+              <iframe
+                src={message.embedUrl}
+                className="absolute inset-0 w-full h-full"
+                style={{ border: 0 }}
+                allow="encrypted-media; autoplay; clipboard-write; fullscreen"
+                loading="lazy"
+              />
+            </div>
           ) : (
+            <div className="flex items-center bg-[var(--surface-2)]">
+              <iframe
+                src={message.embedUrl}
+                width="100%"
+                height={80}
+                style={{ border: 0 }}
+                allow="encrypted-media; autoplay; clipboard-write; fullscreen"
+                loading="lazy"
+              />
+            </div>
+          )
+        ) : (
+          <div
+            className={`song-card-art ${!message.coverUrl ? "song-card-art-fallback" : ""}`}
+            style={message.coverUrl ? { backgroundImage: `url(${message.coverUrl})` } : undefined}
+          >
             <button
               className="song-card-play"
               onClick={() => setPlaying(true)}
@@ -555,8 +556,6 @@ function MessageBubble({
                 <span className="song-card-play-triangle" />
               </span>
             </button>
-          )}
-          {!playing && (
             <div className="song-card-overlay">
               <span className="song-card-badge">
                 {sourceIcon(message.source)} {sourceLabel(message.source)}
@@ -568,8 +567,8 @@ function MessageBubble({
                 )}
               </div>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       <div className="flex items-center gap-2 mt-2">

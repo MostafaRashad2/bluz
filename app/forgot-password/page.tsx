@@ -29,7 +29,7 @@ export default function ForgotPasswordPage() {
     <main className="flex-1 flex items-center justify-center p-6">
       <div className="card glass w-full max-w-sm p-8 space-y-5">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold brand-text">Bluz</h1>
+          <Link href="/" className="inline-block text-2xl font-bold brand-text">Bluz</Link>
           <p className="text-sm text-[var(--muted)]">Reset your password.</p>
         </div>
 

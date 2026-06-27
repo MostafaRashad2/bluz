@@ -12,6 +12,7 @@ export default function ProfilePage() {
   const [saved, setSaved] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function handleAvatarUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -33,6 +34,7 @@ export default function ProfilePage() {
       const res = await fetch("/api/user/avatar", { method: "POST", body: form });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Upload failed.");
+      setAvatarFailed(false);
       setAvatarUrl(data.avatarUrl);
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : "Upload failed.");
@@ -80,9 +82,14 @@ export default function ProfilePage() {
             className="relative w-16 h-16 rounded-full overflow-hidden shrink-0 focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:ring-offset-2 focus:ring-offset-[var(--surface)]"
             title="Upload photo"
           >
-            {avatarUrl ? (
+            {avatarUrl && !avatarFailed ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
+              <img
+                src={avatarUrl}
+                alt=""
+                onError={() => setAvatarFailed(true)}
+                className="w-full h-full object-cover"
+              />
             ) : (
               <div className="w-full h-full bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] flex items-center justify-center text-lg font-bold">
                 {me.displayName[0]?.toUpperCase()}

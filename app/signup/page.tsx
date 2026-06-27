@@ -34,7 +34,7 @@ export default function SignupPage() {
     <main className="flex-1 flex items-center justify-center p-6">
       <form onSubmit={handleSubmit} className="card glass w-full max-w-sm p-8 space-y-5">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold brand-text">Bluz</h1>
+          <Link href="/" className="inline-block text-2xl font-bold brand-text">Bluz</Link>
           <p className="text-sm text-[var(--muted)]">Every message is a song. No words allowed.</p>
         </div>
 
