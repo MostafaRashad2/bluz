@@ -526,6 +526,7 @@ function MessageBubble({
                 className="absolute inset-0 w-full h-full"
                 style={{ border: 0 }}
                 allow="encrypted-media; autoplay; clipboard-write; fullscreen"
+                allowFullScreen
                 loading="lazy"
               />
             </div>
@@ -537,6 +538,7 @@ function MessageBubble({
                 height={80}
                 style={{ border: 0 }}
                 allow="encrypted-media; autoplay; clipboard-write; fullscreen"
+                allowFullScreen
                 loading="lazy"
               />
             </div>
